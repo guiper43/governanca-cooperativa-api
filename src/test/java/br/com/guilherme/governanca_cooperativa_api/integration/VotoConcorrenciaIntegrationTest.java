@@ -38,7 +38,6 @@ class VotoConcorrenciaIntegrationTest {
 
     @Test
     void votar_concorrente_garanteApenasUmVotoComputado() throws Exception {
-        // 1. Criar Pauta
         PautaRequest pautaReq = new PautaRequest("Pauta Concorrencia Test");
         MvcResult pautaResult = mockMvc.perform(post("/v1/pautas")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -49,14 +48,12 @@ class VotoConcorrenciaIntegrationTest {
         String pautaIdStr = objectMapper.readTree(pautaResult.getResponse().getContentAsString()).get("id").asText();
         UUID pautaId = UUID.fromString(pautaIdStr);
 
-        // 2. Abrir Sessão
         SessaoRequest sessaoReq = new SessaoRequest(5);
         mockMvc.perform(post("/v1/pautas/{id}/sessoes", pautaId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(sessaoReq)))
                 .andExpect(status().isCreated());
 
-        // 3. Executar votos concorrentes para o mesmo CPF
         int threadsCount = 8;
         ExecutorService executor = Executors.newFixedThreadPool(threadsCount);
         CountDownLatch latch = new CountDownLatch(1);
@@ -68,7 +65,7 @@ class VotoConcorrenciaIntegrationTest {
         for (int i = 0; i < threadsCount; i++) {
             futures.add(executor.submit(() -> {
                 try {
-                    latch.await(); // Sincroniza início de todas as threads
+                    latch.await();
                     MvcResult result = mockMvc.perform(post("/v1/pautas/{id}/votos", pautaId)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(votoBody))
@@ -80,12 +77,10 @@ class VotoConcorrenciaIntegrationTest {
             }));
         }
 
-        // Libera todas as threads simultaneamente
         latch.countDown();
         executor.shutdown();
         executor.awaitTermination(5, TimeUnit.SECONDS);
 
-        // 4. Agrupar resultados dos status HTTP
         int successCount = 0;
         int errorCount = 0;
 
@@ -98,7 +93,6 @@ class VotoConcorrenciaIntegrationTest {
             }
         }
 
-        // Garante que exatamente 1 voto foi criado e os outros falharam por concorrência/duplicidade
         assertEquals(1, successCount, "Deveria haver exatamente 1 voto registrado com sucesso");
         assertEquals(threadsCount - 1, errorCount, "As outras requisições concorrentes deveriam ter falhado");
     }
