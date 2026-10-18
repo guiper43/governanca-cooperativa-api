@@ -3,11 +3,11 @@ services:
     image: postgres:16
     container_name: cooperativa-db
     environment:
-      POSTGRES_DB: governanca_cooperativa
-      POSTGRES_USER: governanca_user
-      POSTGRES_PASSWORD: governanca_pass
+      POSTGRES_DB: ${DB_NAME:-governanca_cooperativa}
+      POSTGRES_USER: ${DB_USER:-governanca_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-governanca_pass}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 
