@@ -7,6 +7,11 @@ public class VotoServiceTestDataFactory {
     public static final String CPF_VALIDO = "12345678901";
     public static final String CPF_VALIDO_MASCARADO = "123*****01";
     public static final String CPF_INVALIDO = "00000000000";
+    public static final String TEST_PEPPER = "test-only-cpf-hash-pepper-256bits";
+
+    static {
+        CpfUtils.configurePepper(TEST_PEPPER);
+    }
 
     private VotoServiceTestDataFactory() {
     }

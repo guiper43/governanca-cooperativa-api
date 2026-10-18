@@ -12,12 +12,15 @@ import br.com.guilherme.governanca_cooperativa_api.domain.repository.SessaoRepos
 import br.com.guilherme.governanca_cooperativa_api.domain.repository.UrnaVotoRepository;
 import br.com.guilherme.governanca_cooperativa_api.exception.BusinessException;
 import br.com.guilherme.governanca_cooperativa_api.service.gateway.CpfValidatorGateway;
+import br.com.guilherme.governanca_cooperativa_api.utils.SessaoLockRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
@@ -26,6 +29,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.UUID;
+import java.util.concurrent.locks.Lock;
 
 @Slf4j
 @Service
@@ -41,19 +45,39 @@ public class VotoService {
     public VotoOutput votar(UUID pautaId, VotoInput request) {
         log.info("Iniciando voto. pautaId={}", pautaId);
 
-        Sessao sessao = buscarSessaoAberta(pautaId);
+        Sessao sessao = buscarSessaoPorPauta(pautaId);
         validarHorarioSessao(sessao, pautaId);
         validarAssociado(request.associadoId(), pautaId, sessao.getId());
 
-        Pauta pauta = pautaService.buscarEntidade(pautaId);
-        UUID participacaoId = registrarParticipacaoEDepositarCedula(pauta, sessao, request);
+        Lock writeLock = SessaoLockRegistry.writeLock(pautaId);
+        writeLock.lock();
+        boolean unlockAfterCompletion = false;
+        try {
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                // O interceptor transacional conclui o commit somente apos este metodo retornar.
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status) {
+                        writeLock.unlock();
+                    }
+                });
+                unlockAfterCompletion = true;
+            }
+            validarHorarioSessao(sessao, pautaId);
+            Pauta pauta = pautaService.buscarEntidade(pautaId);
+            UUID protocoloPublico = registrarParticipacaoEDepositarCedula(pauta, sessao, request);
 
-        log.info("Voto registrado com sucesso. pautaId={} sessaoId={}",
-                pautaId, sessao.getId());
-        return new VotoOutput(participacaoId, pauta.getId(), "REGISTRADO");
+            log.info("Voto registrado com sucesso. pautaId={} sessaoId={}",
+                    pautaId, sessao.getId());
+            return new VotoOutput(protocoloPublico, pauta.getId(), "REGISTRADO");
+        } finally {
+            if (!unlockAfterCompletion) {
+                writeLock.unlock();
+            }
+        }
     }
 
-    private Sessao buscarSessaoAberta(UUID pautaId) {
+    private Sessao buscarSessaoPorPauta(UUID pautaId) {
         return sessaoRepository.findByPautaId(pautaId)
                 .orElseThrow(() -> {
                     log.warn("Sessao nao encontrada para pauta. pautaId={}", pautaId);
@@ -62,7 +86,7 @@ public class VotoService {
     }
 
     private void validarHorarioSessao(Sessao sessao, UUID pautaId) {
-        if (LocalDateTime.now().isAfter(sessao.getDataFechamento())) {
+        if (!LocalDateTime.now().isBefore(sessao.getDataFechamento())) {
             log.warn("Sessao encerrada. pautaId={} sessaoId={} dataFechamento={}", pautaId, sessao.getId(),
                     sessao.getDataFechamento());
             throw new BusinessException("Sessao encerrada");
@@ -71,21 +95,23 @@ public class VotoService {
 
     private void validarAssociado(String associadoId, UUID pautaId, UUID sessaoId) {
         CpfValidationStatus statusCpf = cpfValidatorGateway.validar(associadoId);
-        if (statusCpf == CpfValidationStatus.UNABLE_TO_VOTE) {
+        if (statusCpf != CpfValidationStatus.ABLE_TO_VOTE) {
             log.warn("Associado inapto a votar. pautaId={} sessaoId={}", pautaId, sessaoId);
             throw new BusinessException("CPF nao esta apto a votar");
         }
     }
 
     private UUID registrarParticipacaoEDepositarCedula(Pauta pauta, Sessao sessao, VotoInput request) {
-        if (registroParticipacaoRepository.existsByPautaIdAndAssociadoId(pauta.getId(), request.associadoId())) {
+        String cpfHash = br.com.guilherme.governanca_cooperativa_api.utils.CpfUtils.hashCpf(request.associadoId());
+
+        if (registroParticipacaoRepository.existsByPautaIdAndCpfHash(pauta.getId(), cpfHash)) {
             log.warn("Tentativa de voto duplicado. pautaId={} sessaoId={}", pauta.getId(), sessao.getId());
             throw new BusinessException("Associado ja votou nessa sessao");
         }
 
         UUID votoId = UUID.randomUUID();
         RegistroParticipacao registroParticipacao = RegistroParticipacao.emitir(UUID.randomUUID(), pauta,
-                request.associadoId(), gerarTokenHash());
+                cpfHash, gerarTokenHash());
         registroParticipacao.consumir();
         UrnaVoto urnaVoto = UrnaVoto.depositar(votoId, pauta, request.votoEscolha());
 

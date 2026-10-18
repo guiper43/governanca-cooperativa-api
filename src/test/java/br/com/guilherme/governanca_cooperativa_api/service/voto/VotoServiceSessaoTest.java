@@ -86,4 +86,29 @@ class VotoServiceSessaoTest {
         verifyNoMoreInteractions(sessaoRepository);
         verifyNoInteractions(registroParticipacaoRepository, urnaVotoRepository, pautaService, cpfValidatorGateway);
     }
+
+    @Test
+    void votar_quandoSessaoEncerraDuranteValidacaoExterna_lancaBusinessException() {
+        UUID pautaId = uuid("77777777-7777-7777-7777-777777777777");
+        UUID sessaoId = uuid("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
+        VotoInput request = new VotoInput(requestPadrao().associadoId(), requestPadrao().votoEscolha());
+
+        var pauta = pautaPadrao(pautaId);
+        java.time.LocalDateTime agora = java.time.LocalDateTime.now();
+        var sessao = br.com.guilherme.governanca_cooperativa_api.domain.entity.Sessao.criar(
+                sessaoId, pauta, agora.minusMinutes(1), agora.plusNanos(80_000_000));
+
+        when(sessaoRepository.findByPautaId(pautaId)).thenReturn(Optional.of(sessao));
+        when(cpfValidatorGateway.validar(request.associadoId())).thenAnswer(inv -> {
+            Thread.sleep(150);
+            return br.com.guilherme.governanca_cooperativa_api.domain.enums.CpfValidationStatus.ABLE_TO_VOTE;
+        });
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> votoService.votar(pautaId, request));
+        assertEquals("Sessao encerrada", ex.getMessage());
+
+        verify(sessaoRepository).findByPautaId(pautaId);
+        verify(cpfValidatorGateway).validar(request.associadoId());
+        verifyNoInteractions(registroParticipacaoRepository, urnaVotoRepository, pautaService);
+    }
 }

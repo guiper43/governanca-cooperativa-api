@@ -27,7 +27,7 @@ public class RegistroParticipacao {
     private Pauta pauta;
 
     @Column(name = "associado_id", nullable = false, length = 100)
-    private String associadoId;
+    private String cpfHash;
 
     @Column(name = "token_hash", nullable = false, length = 128)
     private String tokenHash;
@@ -45,11 +45,11 @@ public class RegistroParticipacao {
     @Column(name = "data_consumo")
     private LocalDateTime dataConsumo;
 
-    private RegistroParticipacao(UUID id, Pauta pauta, String associadoId, String tokenHash,
+    private RegistroParticipacao(UUID id, Pauta pauta, String cpfHash, String tokenHash,
                                   ParticipacaoStatus status, UUID protocoloPublico, LocalDateTime dataRegistro, LocalDateTime dataConsumo) {
         this.id = id;
         this.pauta = pauta;
-        this.associadoId = associadoId;
+        this.cpfHash = cpfHash;
         this.tokenHash = tokenHash;
         this.status = status;
         this.protocoloPublico = protocoloPublico;
@@ -57,9 +57,9 @@ public class RegistroParticipacao {
         this.dataConsumo = dataConsumo;
     }
 
-    public static RegistroParticipacao emitir(UUID id, Pauta pauta, String associadoId, String tokenHash) {
-        return new RegistroParticipacao(id, pauta, associadoId, tokenHash, ParticipacaoStatus.EMITIDO,
-                UUID.randomUUID(), LocalDateTime.now(), null);
+    public static RegistroParticipacao emitir(UUID id, Pauta pauta, String cpfHash, String tokenHash) {
+        return new RegistroParticipacao(id, pauta, cpfHash, tokenHash, ParticipacaoStatus.EMITIDO,
+                UUID.randomUUID(), LocalDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES), null);
     }
 
     public void consumir() {

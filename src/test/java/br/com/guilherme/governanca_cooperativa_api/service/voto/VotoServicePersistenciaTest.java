@@ -66,10 +66,11 @@ class VotoServicePersistenciaTest {
 
         var pauta = pautaPadrao(pautaId);
         var sessao = sessaoAberta(pauta, sessaoId);
+        String expectedHash = br.com.guilherme.governanca_cooperativa_api.utils.CpfUtils.hashCpf(request.associadoId());
         when(sessaoRepository.findByPautaId(pautaId)).thenReturn(Optional.of(sessao));
         when(cpfValidatorGateway.validar(request.associadoId())).thenReturn(CpfValidationStatus.ABLE_TO_VOTE);
         when(pautaService.buscarEntidade(pautaId)).thenReturn(pauta);
-        when(registroParticipacaoRepository.existsByPautaIdAndAssociadoId(pautaId, request.associadoId()))
+        when(registroParticipacaoRepository.existsByPautaIdAndCpfHash(pautaId, expectedHash))
                 .thenReturn(false);
         when(registroParticipacaoRepository.save(any(RegistroParticipacao.class))).thenAnswer(i -> i.getArguments()[0]);
         when(urnaVotoRepository.save(any(UrnaVoto.class))).thenAnswer(i -> i.getArguments()[0]);
@@ -82,7 +83,7 @@ class VotoServicePersistenciaTest {
         verify(sessaoRepository).findByPautaId(pautaId);
         verify(cpfValidatorGateway).validar(request.associadoId());
         verify(pautaService).buscarEntidade(pautaId);
-        verify(registroParticipacaoRepository).existsByPautaIdAndAssociadoId(pautaId, request.associadoId());
+        verify(registroParticipacaoRepository).existsByPautaIdAndCpfHash(pautaId, expectedHash);
         verify(registroParticipacaoRepository, org.mockito.Mockito.times(1)).save(registroCaptor.capture());
         verify(urnaVotoRepository).save(urnaCaptor.capture());
 
@@ -94,7 +95,8 @@ class VotoServicePersistenciaTest {
                 () -> assertEquals(pautaId, response.pautaId()),
                 () -> assertEquals("REGISTRADO", response.status()),
                 () -> assertEquals(ParticipacaoStatus.CONSUMIDO, ultimoRegistroSalvo.getStatus()),
-                () -> assertEquals(request.associadoId(), ultimoRegistroSalvo.getAssociadoId()),
+                () -> assertEquals(expectedHash, ultimoRegistroSalvo.getCpfHash()),
+                () -> org.junit.jupiter.api.Assertions.assertNotEquals(request.associadoId(), ultimoRegistroSalvo.getCpfHash()),
                 () -> assertNotNull(ultimoRegistroSalvo.getTokenHash()),
                 () -> assertEquals(pautaId, votoDepositado.getPauta().getId()),
                 () -> assertEquals(request.votoEscolha(), votoDepositado.getVotoEscolha()));
@@ -110,13 +112,14 @@ class VotoServicePersistenciaTest {
 
         VotoInput requestBase = new VotoInput(requestPadrao().associadoId(), requestPadrao().votoEscolha());
         VotoInput request = new VotoInput(requestBase.associadoId(), VotoEscolha.NAO);
+        String expectedHash = br.com.guilherme.governanca_cooperativa_api.utils.CpfUtils.hashCpf(request.associadoId());
 
         var pauta = pautaPadrao(pautaId);
         var sessao = sessaoAberta(pauta, sessaoId);
         when(sessaoRepository.findByPautaId(pautaId)).thenReturn(Optional.of(sessao));
         when(cpfValidatorGateway.validar(request.associadoId())).thenReturn(CpfValidationStatus.ABLE_TO_VOTE);
         when(pautaService.buscarEntidade(pautaId)).thenReturn(pauta);
-        when(registroParticipacaoRepository.existsByPautaIdAndAssociadoId(pautaId, request.associadoId()))
+        when(registroParticipacaoRepository.existsByPautaIdAndCpfHash(pautaId, expectedHash))
                 .thenReturn(true);
 
         BusinessException ex = assertThrows(BusinessException.class, () -> votoService.votar(pautaId, request));
@@ -125,7 +128,7 @@ class VotoServicePersistenciaTest {
         verify(sessaoRepository).findByPautaId(pautaId);
         verify(cpfValidatorGateway).validar(request.associadoId());
         verify(pautaService).buscarEntidade(pautaId);
-        verify(registroParticipacaoRepository).existsByPautaIdAndAssociadoId(pautaId, request.associadoId());
+        verify(registroParticipacaoRepository).existsByPautaIdAndCpfHash(pautaId, expectedHash);
         verifyNoMoreInteractions(sessaoRepository, cpfValidatorGateway, pautaService,
                 registroParticipacaoRepository, urnaVotoRepository);
     }

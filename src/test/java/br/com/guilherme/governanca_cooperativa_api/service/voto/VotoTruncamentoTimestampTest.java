@@ -25,7 +25,9 @@ class VotoTruncamentoTimestampTest {
         Pauta pauta = pautaPadrao(UUID.randomUUID());
         RegistroParticipacao registro = RegistroParticipacao.emitir(UUID.randomUUID(), pauta, "12345678901", "someTokenHash");
         registro.consumir();
-        
+
+        assertEquals(0, registro.getDataRegistro().getSecond(), "Segundos do registro devem ser zerados");
+        assertEquals(0, registro.getDataRegistro().getNano(), "Nanosegundos do registro devem ser zerados");
         assertEquals(0, registro.getDataConsumo().getSecond(), "Segundos do consumo devem ser zerados");
         assertEquals(0, registro.getDataConsumo().getNano(), "Nanosegundos do consumo devem ser zerados");
     }

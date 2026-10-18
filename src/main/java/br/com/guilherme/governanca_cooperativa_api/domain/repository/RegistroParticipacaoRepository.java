@@ -6,5 +6,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.UUID;
 
 public interface RegistroParticipacaoRepository extends JpaRepository<RegistroParticipacao, UUID> {
-    boolean existsByPautaIdAndAssociadoId(UUID pautaId, String associadoId);
+    boolean existsByPautaIdAndCpfHash(UUID pautaId, String cpfHash);
 }

@@ -31,8 +31,17 @@ public class CpfValidatorGatewayImpl implements CpfValidatorGateway {
         }
 
         try {
-            return client.buscarStatusCpf(cpf).status();
+            var response = client.buscarStatusCpf(cpf);
+            if (response == null || response.status() == null) {
+                log.error("Resposta nula ou sem status da validação externa de CPF. cpf={}", mascararCpf(cpf));
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Validação de CPF indisponível");
+            }
+            return response.status();
         } catch (FeignException e) {
+            if (e.status() == 404) {
+                log.warn("CPF inválido pela validação externa. cpf={}", mascararCpf(cpf));
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "CPF inválido");
+            }
 
             if (properties.isFallbackEnabled()) {
                 log.warn("Falha na validação externa. Acionando fallback local. httpStatus={} cpf={}", e.status(),
@@ -40,16 +49,8 @@ public class CpfValidatorGatewayImpl implements CpfValidatorGateway {
                 return validator.validarStatus(cpf);
             }
 
-            switch (e.status()) {
-                case 404 -> {
-                    log.warn("CPF inválido pela validação externa. cpf={}", mascararCpf(cpf));
-                    throw new ResponseStatusException(HttpStatus.NOT_FOUND, "CPF inválido");
-                }
-                default -> {
-                    log.error("Validação externa  indisponível. httpStatus={}", e.status());
-                    throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Validação de CPF indisponível");
-                }
-            }
+            log.error("Validação externa indisponível. httpStatus={}", e.status());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Validação de CPF indisponível");
         }
     }
 }

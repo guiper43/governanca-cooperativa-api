@@ -66,4 +66,45 @@ class VotoServiceCpfValidationTest {
         verify(cpfValidatorGateway).validar(request.associadoId());
         verifyNoInteractions(registroParticipacaoRepository, urnaVotoRepository, pautaService);
     }
+
+    @Test
+    void votar_quandoStatusCpfRetornadoForNulo_lancaBusinessException() {
+        UUID pautaId = uuid("33333333-3333-3333-3333-333333333333");
+        VotoInput request = requestPadrao();
+
+        var pauta = pautaPadrao(pautaId);
+        var sessao = sessaoAberta(pauta, UUID.randomUUID());
+        when(sessaoRepository.findByPautaId(pautaId)).thenReturn(Optional.of(sessao));
+        when(cpfValidatorGateway.validar(request.associadoId())).thenReturn(null);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> votoService.votar(pautaId, request));
+        assertEquals("CPF nao esta apto a votar", ex.getMessage());
+
+        verifyNoInteractions(registroParticipacaoRepository, urnaVotoRepository, pautaService);
+    }
+
+    @Test
+    void gateway_quando404MesmoComFallbackHabilitado_rejeitaComNotFound() {
+        var client = org.mockito.Mockito.mock(br.com.guilherme.governanca_cooperativa_api.client.CpfValidationClient.class);
+        var localValidator = new br.com.guilherme.governanca_cooperativa_api.utils.validation.CpfLocalValidator(
+                new br.com.guilherme.governanca_cooperativa_api.config.CpfValidationProperties("http://localhost", true, true, java.util.Set.of()));
+        var props = new br.com.guilherme.governanca_cooperativa_api.config.CpfValidationProperties("http://localhost", true, true, java.util.Set.of());
+        var gateway = new br.com.guilherme.governanca_cooperativa_api.infrastructure.gateway.CpfValidatorGatewayImpl(client, localValidator, props);
+
+        feign.Request feignReq = feign.Request.create(feign.Request.HttpMethod.GET, "/users/123", java.util.Map.of(), null, java.nio.charset.StandardCharsets.UTF_8, null);
+        when(client.buscarStatusCpf(requestPadrao().associadoId()))
+                .thenThrow(new feign.FeignException.NotFound("Not found", feignReq, null, null));
+
+        org.springframework.web.server.ResponseStatusException ex = assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> gateway.validar(requestPadrao().associadoId()));
+        assertEquals(org.springframework.http.HttpStatus.NOT_FOUND, ex.getStatusCode());
+
+        when(client.buscarStatusCpf("99999999999"))
+                .thenReturn(new br.com.guilherme.governanca_cooperativa_api.client.dto.CpfValidationResponse(null));
+        org.springframework.web.server.ResponseStatusException exNull = assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> gateway.validar("99999999999"));
+        assertEquals(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, exNull.getStatusCode());
+    }
 }
