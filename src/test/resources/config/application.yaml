@@ -1,0 +1,5 @@
+security:
+  jwt:
+    secret: test-only-jwt-secret-key-with-at-least-32-bytes-len
+  cpf:
+    pepper: test-only-cpf-hash-pepper-256bits

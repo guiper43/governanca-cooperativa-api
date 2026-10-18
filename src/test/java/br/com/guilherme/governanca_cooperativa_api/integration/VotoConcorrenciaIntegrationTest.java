@@ -13,12 +13,15 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -40,6 +43,7 @@ class VotoConcorrenciaIntegrationTest {
     void votar_concorrente_garanteApenasUmVotoComputado() throws Exception {
         PautaRequest pautaReq = new PautaRequest("Pauta Concorrencia Test");
         MvcResult pautaResult = mockMvc.perform(post("/v1/pautas")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(pautaReq)))
                 .andExpect(status().isCreated())
@@ -50,6 +54,7 @@ class VotoConcorrenciaIntegrationTest {
 
         SessaoRequest sessaoReq = new SessaoRequest(5);
         mockMvc.perform(post("/v1/pautas/{id}/sessoes", pautaId)
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(sessaoReq)))
                 .andExpect(status().isCreated());
@@ -67,6 +72,7 @@ class VotoConcorrenciaIntegrationTest {
                 try {
                     latch.await();
                     MvcResult result = mockMvc.perform(post("/v1/pautas/{id}/votos", pautaId)
+                            .with(jwt().jwt(j -> j.subject(CPF_TESTE)).authorities(new SimpleGrantedAuthority("ROLE_COOPERADO")))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(votoBody))
                             .andReturn();
