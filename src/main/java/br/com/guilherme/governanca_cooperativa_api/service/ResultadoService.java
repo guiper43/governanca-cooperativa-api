@@ -6,6 +6,7 @@ import br.com.guilherme.governanca_cooperativa_api.domain.enums.ResultadoStatus;
 import br.com.guilherme.governanca_cooperativa_api.domain.enums.VotoEscolha;
 import br.com.guilherme.governanca_cooperativa_api.domain.repository.SessaoRepository;
 import br.com.guilherme.governanca_cooperativa_api.domain.repository.UrnaVotoRepository;
+import br.com.guilherme.governanca_cooperativa_api.utils.SessaoLockRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -14,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.util.concurrent.locks.Lock;
 
 @Service
 @RequiredArgsConstructor
@@ -27,18 +29,24 @@ public class ResultadoService {
         log.info("Iniciando consulta de resultado. pautaId={}", pautaId);
         pautaService.buscarEntidade(pautaId);
 
-        Sessao sessao = buscarSessao(pautaId);
-        if (sessaoEmAndamento(sessao)) {
-            log.info("Resultado indisponivel para parcial. pautaId={} status={}", pautaId, ResultadoStatus.EM_ANDAMENTO);
-            return new ResultadoOutput(pautaId, null, null, ResultadoStatus.EM_ANDAMENTO);
+        Lock lock = SessaoLockRegistry.writeLock(pautaId);
+        lock.lock();
+        try {
+            Sessao sessao = buscarSessao(pautaId);
+            if (sessaoEmAndamento(sessao)) {
+                log.info("Resultado indisponivel para parcial. pautaId={} status={}", pautaId, ResultadoStatus.EM_ANDAMENTO);
+                return new ResultadoOutput(pautaId, null, null, ResultadoStatus.EM_ANDAMENTO);
+            }
+
+            long totalSim = contarVotos(pautaId, VotoEscolha.SIM);
+            long totalNao = contarVotos(pautaId, VotoEscolha.NAO);
+            ResultadoStatus status = calcularStatus(sessao, totalSim, totalNao);
+
+            log.info("Resultado calculado. pautaId={} status={} sim={} nao={}", pautaId, status, totalSim, totalNao);
+            return new ResultadoOutput(pautaId, totalSim, totalNao, status);
+        } finally {
+            lock.unlock();
         }
-
-        long totalSim = contarVotos(pautaId, VotoEscolha.SIM);
-        long totalNao = contarVotos(pautaId, VotoEscolha.NAO);
-        ResultadoStatus status = calcularStatus(sessao, totalSim, totalNao);
-
-        log.info("Resultado calculado. pautaId={} status={} sim={} nao={}", pautaId, status, totalSim, totalNao);
-        return new ResultadoOutput(pautaId, totalSim, totalNao, status);
     }
 
     private Sessao buscarSessao(UUID pautaId) {

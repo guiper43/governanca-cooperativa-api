@@ -19,7 +19,7 @@ public class PautaService {
     private final PautaRepository repository;
 
     public PautaOutput criar(PautaInput input) {
-        log.info("Iniciando criação de pauta. descricao='{}'", input.descricao());
+        log.info("Iniciando criação de pauta.");
         UUID id = UUID.randomUUID();
         Pauta pauta = Pauta.criar(id, input.descricao());
         repository.save(pauta);

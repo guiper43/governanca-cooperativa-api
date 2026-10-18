@@ -34,7 +34,7 @@ public class PautaController implements PautaControllerDoc {
     @Override
     @PostMapping
     public ResponseEntity<PautaResponse> criar(@Valid @RequestBody PautaRequest request) {
-        log.info("Requisição para criar pauta recebida. descricao='{}'", request.descricao());
+        log.info("Requisição para criar pauta recebida.");
         var input = pautaAssembler.toInput(request);
         PautaOutput output = pautaService.criar(input);
         var response = pautaAssembler.toResponse(output);
