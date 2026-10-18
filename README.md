@@ -1,5 +1,13 @@
 # Governanca Cooperativa API
 
+## Frontend web
+
+O MVP React + TypeScript está em [`frontend/`](frontend/README.md), independente do build Java.
+Com Node.js 24 e pnpm 11.25.0, execute `cd frontend`, `pnpm install --frozen-lockfile`
+e `pnpm dev:mock` para uma demonstração explícita com dados simulados em
+`http://localhost:3000`. O modo padrão usa a API real e requer configuração de autenticação.
+Consulte o README do frontend para integração, testes, limitações e roteiro de acessibilidade.
+
 ## Sobre o Projeto
 API hibrida (REST + Server-Driven UI) para gerenciamento de assembleias em cooperativas.
 
