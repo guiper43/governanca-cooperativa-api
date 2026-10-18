@@ -3,9 +3,9 @@ spring:
     name: governanca-cooperativa-api
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/governanca_cooperativa
-    username: governanca_user
-    password: governanca_pass
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/governanca_cooperativa}
+    username: ${DB_USER:governanca_user}
+    password: ${DB_PASSWORD:governanca_pass}
 
   jpa:
     hibernate:
@@ -15,18 +15,60 @@ spring:
   flyway:
     enabled: true
 
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 2000
+            readTimeout: 3000
+
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:native}
+  tomcat:
+    max-swallow-size: 2MB
+    max-http-form-post-size: 2MB
+    remoteip:
+      internal-proxies: ${TRUSTED_PROXIES:127\.0\.0\.1|0:0:0:0:0:0:0:1|::1}
 
 integrations:
   cpf-validator:
-    url: https://user-info.herokuapp.com
-    enabled: true
-    fallback-enabled: true
+    url: ${CPF_VALIDATOR_URL:https://user-info.herokuapp.com}
+    enabled: ${CPF_VALIDATOR_ENABLED:true}
+    fallback-enabled: ${CPF_VALIDATOR_FALLBACK_ENABLED:false}
     unable-cpfs: [ ]
 
 springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
   swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
     path: /docs
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:}
+  cpf:
+    pepper: ${CPF_HASH_PEPPER:}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:8080}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    max-requests-per-minute: ${RATE_LIMIT_MAX_RPM:60}
+    max-tracked-keys: ${RATE_LIMIT_MAX_KEYS:10000}
+
+management:
+  endpoints:
+    access:
+      default: none
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      access: read_only
+      show-details: never
+
 
 
