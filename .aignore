@@ -1,0 +1,36 @@
+# Build e arquivos temporários
+target/
+bin/
+out/
+build/
+.mvn/
+mvnw
+mvnw.cmd
+*.log
+logs/
+temp/
+tmp/
+
+# IDE e Metadados
+.idea/
+*.iml
+*.ipr
+*.iws
+.settings/
+.project/
+.classpath/
+.nb-gradle/
+
+# Controle de Versão
+.git/
+.gitignore
+.gitattributes
+
+# Arquivos do Sistema Operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Ajuda e Documentação
+HELP.md
+.help
